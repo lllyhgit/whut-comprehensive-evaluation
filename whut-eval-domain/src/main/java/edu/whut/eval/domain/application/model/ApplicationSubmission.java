@@ -179,6 +179,90 @@ public class ApplicationSubmission {
         );
     }
 
+    /**
+     * 审核通过当前申请。
+     */
+    public ApplicationSubmission approve(long expectedVersion) {
+        assertReviewable();
+        assertExpectedVersion(expectedVersion);
+        Instant now = Instant.now();
+        return new ApplicationSubmission(
+                applicationId,
+                applicantUserId,
+                orgUnitId,
+                categoryCode,
+                itemCode,
+                academicYear,
+                term,
+                title,
+                description,
+                evidenceAttachments,
+                ApplicationSubmissionStatus.APPROVED,
+                submittedAt,
+                createdAt,
+                now,
+                version + 1
+        );
+    }
+
+    /**
+     * 退回当前申请，允许学生修改后重新提交。
+     */
+    public ApplicationSubmission returnForRevision(long expectedVersion) {
+        assertReviewable();
+        assertExpectedVersion(expectedVersion);
+        Instant now = Instant.now();
+        return new ApplicationSubmission(
+                applicationId,
+                applicantUserId,
+                orgUnitId,
+                categoryCode,
+                itemCode,
+                academicYear,
+                term,
+                title,
+                description,
+                evidenceAttachments,
+                ApplicationSubmissionStatus.RETURNED,
+                submittedAt,
+                createdAt,
+                now,
+                version + 1
+        );
+    }
+
+    /**
+     * 拒绝当前申请，终态关闭。
+     */
+    public ApplicationSubmission reject(long expectedVersion) {
+        assertReviewable();
+        assertExpectedVersion(expectedVersion);
+        Instant now = Instant.now();
+        return new ApplicationSubmission(
+                applicationId,
+                applicantUserId,
+                orgUnitId,
+                categoryCode,
+                itemCode,
+                academicYear,
+                term,
+                title,
+                description,
+                evidenceAttachments,
+                ApplicationSubmissionStatus.REJECTED,
+                submittedAt,
+                createdAt,
+                now,
+                version + 1
+        );
+    }
+
+    private void assertReviewable() {
+        if (!status.reviewable()) {
+            throw new ConflictException("仅允许审核已提交的申请");
+        }
+    }
+
     private void assertEditable() {
         if (!status.editableByStudent()) {
             throw new ValidationException("当前申请状态不允许学生编辑");

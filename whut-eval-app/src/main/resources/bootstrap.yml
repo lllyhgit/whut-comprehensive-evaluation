@@ -1,0 +1,13 @@
+spring:
+  cloud:
+    nacos:
+      config:
+        server-addr: 127.0.0.1:8848
+        username: nacos
+        password: nacos
+        file-extension: yaml
+        group: WHUT_EVAL
+        extension-configs:
+          - data-id: whut-eval-shared.yaml
+            group: WHUT_EVAL
+            refresh: true

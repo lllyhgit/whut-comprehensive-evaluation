@@ -21,10 +21,6 @@ public class MybatisPlusScopeRuleAdminRepository implements ScopeRuleAdminReposi
     private final IamScopeRuleMapper iamScopeRuleMapper;
     private final ObjectMapper objectMapper;
 
-    public MybatisPlusScopeRuleAdminRepository(IamScopeRuleMapper iamScopeRuleMapper) {
-        this(iamScopeRuleMapper, new ObjectMapper());
-    }
-
     public MybatisPlusScopeRuleAdminRepository(IamScopeRuleMapper iamScopeRuleMapper, ObjectMapper objectMapper) {
         this.iamScopeRuleMapper = iamScopeRuleMapper;
         this.objectMapper = objectMapper;

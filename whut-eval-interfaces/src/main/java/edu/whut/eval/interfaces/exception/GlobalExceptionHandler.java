@@ -31,6 +31,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnknownException(Exception exception) {
+        exception.printStackTrace();
         return ResponseEntity.status(CommonErrorCode.SYSTEM_ERROR.httpStatus())
                 .body(ApiResponse.failure(CommonErrorCode.SYSTEM_ERROR, CommonErrorCode.SYSTEM_ERROR.defaultMessage()));
     }

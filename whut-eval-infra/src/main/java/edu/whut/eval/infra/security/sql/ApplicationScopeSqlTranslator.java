@@ -73,7 +73,9 @@ public class ApplicationScopeSqlTranslator extends AbstractScopeSqlTranslator {
         if (clause.getItemCode() != null && !clause.getItemCode().isBlank()) {
             parts.add("item_code = " + addParameter(parameters, clause.getItemCode()));
         }
-        if (clause.getExpressionJson() != null && !clause.getExpressionJson().isBlank()) {
+        if ("CUSTOM_EXPRESSION".equals(clause.getScopeType())
+                && clause.getExpressionJson() != null
+                && !clause.getExpressionJson().isBlank()) {
             parts.add(translateCustomExpression(
                     authorizationContext,
                     clause.getExpressionJson(),

@@ -16,7 +16,7 @@ public interface ApplicationAttachmentMapper {
     /**
      * 读取申请下的所有附件。
      */
-    @Select("SELECT id, application_id, file_id, storage_key, original_filename, content_type, size, uploaded_by, sort_no FROM application_attachment WHERE application_id = #{applicationId} ORDER BY sort_no ASC, id ASC")
+    @Select("SELECT id, application_id, file_id, snapshot_storage_key AS storage_key, snapshot_filename AS original_filename, snapshot_content_type AS content_type, snapshot_size AS size, NULL AS uploaded_by, sort_no FROM application_attachment WHERE application_id = #{applicationId} ORDER BY sort_no ASC, id ASC")
     List<ApplicationAttachmentDO> selectByApplicationId(@Param("applicationId") Long applicationId);
 
     /**
@@ -28,7 +28,7 @@ public interface ApplicationAttachmentMapper {
     /**
      * 插入单条申请附件。
      */
-    @Insert("INSERT INTO application_attachment (application_id, file_id, storage_key, original_filename, content_type, size, uploaded_by, sort_no) VALUES (#{applicationId}, #{fileId}, #{storageKey}, #{originalFilename}, #{contentType}, #{size}, #{uploadedBy}, #{sortNo})")
+    @Insert("INSERT INTO application_attachment (application_id, file_id, selected_source, snapshot_storage_key, snapshot_filename, snapshot_content_type, snapshot_size, sort_no, created_at) VALUES (#{applicationId}, #{fileId}, 'SELF_UPLOAD', #{storageKey}, #{originalFilename}, #{contentType}, #{size}, #{sortNo}, NOW())")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(ApplicationAttachmentDO applicationAttachmentDO);
 }

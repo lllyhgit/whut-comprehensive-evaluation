@@ -17,4 +17,11 @@ public enum ApplicationSubmissionStatus {
     public boolean editableByStudent() {
         return this == DRAFT || this == RETURNED;
     }
+
+    /**
+     * 当前状态是否允许审核动作（通过/退回/拒绝）。
+     */
+    public boolean reviewable() {
+        return this == SUBMITTED;
+    }
 }

@@ -15,7 +15,7 @@ public interface FileAssetMapper {
      */
     @Select({
             "<script>",
-            "SELECT id, file_id, storage_key, bucket, original_filename, content_type, size, sha256, ",
+            "SELECT id, file_id, storage_key, bucket, original_filename, content_type, size, ",
             "       uploader_user_id, uploader_type, upload_channel, status, created_at, updated_at ",
             "FROM file_asset ",
             "WHERE file_id IN ",

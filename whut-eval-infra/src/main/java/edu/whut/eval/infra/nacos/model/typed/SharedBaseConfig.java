@@ -1,5 +1,8 @@
 package edu.whut.eval.infra.nacos.model.typed;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class SharedBaseConfig {
 
     private boolean enabled;

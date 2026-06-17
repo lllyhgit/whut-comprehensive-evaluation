@@ -11,6 +11,7 @@ public final class AuthorizationPermissionCodes {
     public static final String ORG_MANAGE = "org.manage";
     public static final String PERMISSION_MANAGE = "permission.manage";
     public static final String SCORE_VIEW_SELF = "score.view.self";
+    public static final String REVIEW_TASK_VIEW = "review.task.view";
     public static final String SCORE_VIEW_ASSIGNED = "score.view.assigned";
 
     private AuthorizationPermissionCodes() {

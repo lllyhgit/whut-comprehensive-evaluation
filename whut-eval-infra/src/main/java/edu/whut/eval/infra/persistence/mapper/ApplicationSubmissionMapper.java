@@ -14,7 +14,7 @@ public interface ApplicationSubmissionMapper {
     /**
      * 按主键读取申请主表。
      */
-    @Select("SELECT application_id, applicant_user_id, org_unit_id, category_code, item_code, academic_year, term, title, description, status, submitted_at, created_at, updated_at, version FROM application_submission WHERE application_id = #{applicationId}")
+    @Select("SELECT id AS application_id, applicant_user_id, org_unit_id, category_code, item_code, academic_year, term, title, description, status, submitted_at, created_at, updated_at, version FROM application_submission WHERE id = #{applicationId}")
     ApplicationSubmissionDO selectById(@Param("applicationId") Long applicationId);
 
     /**
@@ -27,14 +27,14 @@ public interface ApplicationSubmissionMapper {
     /**
      * 基于主键和旧版本执行乐观锁更新。
      */
-    @Update("UPDATE application_submission SET org_unit_id = #{application.orgUnitId}, category_code = #{application.categoryCode}, item_code = #{application.itemCode}, academic_year = #{application.academicYear}, term = #{application.term}, title = #{application.title}, description = #{application.description}, status = #{application.status}, submitted_at = #{application.submittedAt}, updated_at = #{application.updatedAt}, version = #{application.version} WHERE application_id = #{application.applicationId} AND version = #{previousVersion}")
+    @Update("UPDATE application_submission SET org_unit_id = #{application.orgUnitId}, category_code = #{application.categoryCode}, item_code = #{application.itemCode}, academic_year = #{application.academicYear}, term = #{application.term}, title = #{application.title}, description = #{application.description}, status = #{application.status}, submitted_at = #{application.submittedAt}, updated_at = #{application.updatedAt}, version = #{application.version} WHERE id = #{application.applicationId} AND version = #{previousVersion}")
     int updateWithVersion(@Param("application") ApplicationSubmissionDO applicationSubmissionDO,
                           @Param("previousVersion") Long previousVersion);
 
     /**
      * 判断是否存在相同项目和学期下的活跃申请。
      */
-    @Select("SELECT COUNT(1) > 0 FROM application_submission WHERE applicant_user_id = #{applicantUserId} AND item_code = #{itemCode} AND academic_year = #{academicYear} AND term = #{term} AND status IN ('DRAFT', 'SUBMITTED', 'RETURNED') AND (#{excludeApplicationId} IS NULL OR application_id <> #{excludeApplicationId})")
+    @Select("SELECT COUNT(1) > 0 FROM application_submission WHERE applicant_user_id = #{applicantUserId} AND item_code = #{itemCode} AND academic_year = #{academicYear} AND term = #{term} AND status IN ('DRAFT', 'SUBMITTED', 'RETURNED') AND (#{excludeApplicationId} IS NULL OR id <> #{excludeApplicationId})")
     boolean existsActiveSubmission(@Param("applicantUserId") Long applicantUserId,
                                    @Param("itemCode") String itemCode,
                                    @Param("academicYear") String academicYear,
