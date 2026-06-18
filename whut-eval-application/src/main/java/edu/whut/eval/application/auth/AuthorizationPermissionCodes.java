@@ -20,7 +20,6 @@ public final class AuthorizationPermissionCodes {
 
     // 成绩相关权限
     public static final String SCORE_VIEW_SELF = "score.view.self";
-    public static final String REVIEW_TASK_VIEW = "review.task.view";
     public static final String SCORE_VIEW_ASSIGNED = "score.view.assigned";
     public static final String SCORE_EXPORT_ASSIGNED = "score.export.assigned";
 
