@@ -1,5 +1,9 @@
 # A 组需求文档：身份认证与用户权限
 
+> 当前状态：`CURRENT_IMPLEMENTED`
+>
+> 身份认证、用户管理、角色模板、角色分配、范围规则、权限字典、组织树和服务端会话闭环已按当前 Java 实现落地；本文档中的接口示例应以当前权限码和分离式 scope rule 接口为准。
+
 ## 1. 模块背景
 
 A 组负责整个 rewrite 项目的身份底座，范围覆盖：登录、刷新 token、当前用户上下文、用户主数据、角色模板、角色分配、数据范围规则。
@@ -80,7 +84,7 @@ flowchart LR
 
 ## 3. 数据依赖
 
-A 组应优先依赖并落地以下表：
+A 组应优先依赖并落地以下 IAM 表：
 
 - `iam_user`
 - `org_unit`
@@ -91,8 +95,8 @@ A 组应优先依赖并落地以下表：
 - `iam_user_role_assignment`
 - `iam_scope_rule`
 - `iam_session`
-- `evaluation_category`
-- `evaluation_item`
+
+A 组只读消费 E 组维护的 `evaluation_category`、`evaluation_item`，不负责创建或维护这两张表。
 
 ## 4. 统一响应约定
 
@@ -123,9 +127,9 @@ A 组应优先依赖并落地以下表：
 | 错误码 | HTTP 状态码 | 场景 |
 |---|---:|---|
 | `VAL-4001` | `400` | 请求参数不合法 |
-| `AUTH-4010` | `401` | 用户名密码错误或认证失败 |
+| `AUTH-4010` | `401` | 用户名密码错误、账号状态不可用或认证失败 |
 | `AUTH-4011` | `401` | token 已过期 |
-| `AUTH-4012` | `401` | token 非法 |
+| `AUTH-4012` | `401` | token 非法、类型错误、会话不存在或已失效 |
 | `AUTH-4030` | `403` | 无权限访问 |
 | `RES-4040` | `404` | 用户、角色、分配、组织不存在 |
 | `BIZ-4090` | `409` | 重复用户、重复角色、重复分配、状态冲突 |
@@ -159,6 +163,11 @@ A 组应优先依赖并落地以下表：
 | A-22 | `GET` | `/api/admin/users/{userId}/memberships` | 查询用户组织归属 |
 | A-23 | `PUT` | `/api/admin/users/{userId}/memberships` | 整集合更新用户组织归属 |
 
+补充说明：
+
+- `A-9 ~ A-12` 当前已完成交付契约收口，字段口径以本文件详细定义为准。
+- `A-10 ~ A-12` 当前已有 HTTP 入口、应用服务、仓储实现与测试覆盖；后续不再作为“待代码落地”项接力。
+
 ## 6. 详细接口定义
 
 ### A-1 登录
@@ -179,10 +188,10 @@ A 组应优先依赖并落地以下表：
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `accessToken` | `string` | 访问 token |
-| `accessTokenType` | `string` | 固定为 `Bearer` |
+| `accessTokenType` | `string` | 固定为 `access` |
 | `accessTokenExpiresAt` | `string` | 过期时间 |
 | `refreshToken` | `string` | 刷新 token |
-| `refreshTokenType` | `string` | 固定为 `Bearer` |
+| `refreshTokenType` | `string` | 固定为 `refresh` |
 | `refreshTokenExpiresAt` | `string` | 过期时间 |
 
 成功示例：
@@ -194,10 +203,10 @@ A 组应优先依赖并落地以下表：
   "message": "success",
   "data": {
     "accessToken": "eyJ...",
-    "accessTokenType": "Bearer",
+    "accessTokenType": "access",
     "accessTokenExpiresAt": "2026-05-20T10:00:00Z",
     "refreshToken": "eyJ...",
-    "refreshTokenType": "Bearer",
+    "refreshTokenType": "refresh",
     "refreshTokenExpiresAt": "2026-05-27T10:00:00Z"
   }
 }
@@ -231,7 +240,8 @@ A 组应优先依赖并落地以下表：
 |---|---:|---|---|
 | refresh token 缺失 | `400` | `VAL-4001` | 参数缺失 |
 | refresh token 过期 | `401` | `AUTH-4011` | 无法刷新 |
-| refresh token 非法 | `401` | `AUTH-4012` | 签名或类型错误 |
+| refresh token 非法 | `401` | `AUTH-4012` | 签名、格式或类型错误 |
+| refresh token 会话不存在或已失效 | `401` | `AUTH-4012` | 服务端 `iam_session` 不存在、已撤销、已过期或与 token 不匹配 |
 | 用户状态不可刷新 | `401` | `AUTH-4010` | 查库后账号状态为 `DISABLED` 或 `LOCKED`，统一视为非 `ACTIVE` |
 
 ### A-3 查询当前认证上下文
@@ -399,7 +409,7 @@ A 组应优先依赖并落地以下表：
 
 - 路由：`GET /api/admin/roles`
 - 鉴权：`role.manage`
-- 返回字段：`roleId/roleCode/roleName/status/permissionCount/createdAt`
+- 返回字段：`roleId/roleCode/roleName/roleScope/status/permissionCount/createdAt`
 
 异常返回：
 
@@ -419,16 +429,15 @@ A 组应优先依赖并落地以下表：
 |---|---|---|---|
 | `roleCode` | `string` | 是 | 角色编码 |
 | `roleName` | `string` | 是 | 角色名称 |
-| `roleType` | `string` | 是 | `SYSTEM` / `CUSTOM` |
-| `description` | `string` | 否 | 说明 |
+| `roleScope` | `string` | 是 | 角色范围；按当前后端实现枚举取值 |
 
-成功返回 `data`：`roleId/roleCode/roleName/status`
+成功返回 `data`：`roleId/roleCode/roleName/roleScope/status`
 
 异常返回：
 
 | 场景 | HTTP | 错误码 | 说明 |
 |---|---:|---|---|
-| 请求字段非法 | `400` | `VAL-4001` | 编码、名称或类型字段不合法 |
+| 请求字段非法 | `400` | `VAL-4001` | 编码、名称或 `roleScope` 字段不合法 |
 | 角色编码重复 | `409` | `BIZ-4090` | `roleCode` 已存在 |
 | 无权限访问 | `403` | `AUTH-4030` | 当前用户无角色创建权限 |
 
@@ -436,7 +445,9 @@ A 组应优先依赖并落地以下表：
 
 - 路由：`PATCH /api/admin/roles/{roleId}`
 - 鉴权：`role.manage`
-- 允许修改：`roleName/description/status`
+- 允许修改：`roleName/roleScope/status`
+- 并发保护：基于页面加载时取得的字段快照进行冲突检测，不使用版本号
+- 请求语义：提交更新时，除目标值外，还需携带当前角色模板的 `roleName/roleScope/status` 快照；若快照已过期，后端返回 `409 BIZ-4090`
 
 成功返回：`data = null`
 
@@ -445,9 +456,9 @@ A 组应优先依赖并落地以下表：
 | 场景 | HTTP | 错误码 | 说明 |
 |---|---:|---|---|
 | 角色不存在 | `404` | `RES-4040` | `roleId` 无效 |
-| 请求字段非法 | `400` | `VAL-4001` | 状态或名称字段不合法 |
+| 请求字段非法 | `400` | `VAL-4001` | `roleName`、`roleScope` 或 `status` 字段不合法 |
 | 无权限访问 | `403` | `AUTH-4030` | 当前用户无角色修改权限 |
-| 状态冲突 | `409` | `BIZ-4090` | 角色状态已变化或不允许修改 |
+| 快照冲突 | `409` | `BIZ-4090` | 角色模板已被他人更新，前端需重新拉取最新快照 |
 
 ### A-12 绑定角色权限
 
@@ -459,7 +470,7 @@ A 组应优先依赖并落地以下表：
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `permissionCodes` | `string[]` | 是 | 角色要绑定的权限码集合 |
-| `replaceAll` | `boolean` | 否 | 是否整集合替换，默认 `true` |
+| `replaceAll` | `boolean` | 是 | 当前仅接受 `true`，表示整集合替换 |
 
 成功返回：`data = null`
 
@@ -467,6 +478,7 @@ A 组应优先依赖并落地以下表：
 
 - 前端权限选择器的数据源统一来自 A-20，不允许各组私自硬编码权限码。
 - 当前仅支持整集合替换，不提供增量绑定接口。
+- `permissionCodes` 允许为空数组，表示清空该角色模板已有权限集合。
 
 异常返回：
 
@@ -474,7 +486,7 @@ A 组应优先依赖并落地以下表：
 |---|---:|---|---|
 | 角色不存在 | `404` | `RES-4040` | `roleId` 无效 |
 | 权限码不存在 | `404` | `RES-4040` | 任一 `permissionCode` 无效 |
-| 请求字段非法 | `400` | `VAL-4001` | 权限集合为空或包含空值 |
+| 请求字段非法 | `400` | `VAL-4001` | 权限集合缺失、包含空值 / 非法权限码，或 `replaceAll` 不为 `true` |
 | 无权限访问 | `403` | `AUTH-4030` | 当前用户无权限绑定权限 |
 
 ### A-13 分页查询角色分配
@@ -687,7 +699,7 @@ A 组应优先依赖并落地以下表：
   "data": [
     {
       "scopeRuleId": 81001,
-      "permissionCode": "manage.review.view",
+      "permissionCode": "application.review",
       "scopeType": "ORG_SUBTREE",
       "orgUnitId": 2002,
       "orgUnitName": "计算机与人工智能学院",
@@ -699,7 +711,7 @@ A 组应优先依赖并落地以下表：
     },
     {
       "scopeRuleId": 81002,
-      "permissionCode": "manage.review.view",
+      "permissionCode": "application.review",
       "scopeType": "CATEGORY",
       "orgUnitId": null,
       "orgUnitName": null,
@@ -711,7 +723,7 @@ A 组应优先依赖并落地以下表：
     },
     {
       "scopeRuleId": 81003,
-      "permissionCode": "manage.students.view",
+      "permissionCode": "application.view.assigned",
       "scopeType": "ORG_SUBTREE",
       "orgUnitId": 2002,
       "orgUnitName": "计算机与人工智能学院",
@@ -756,7 +768,7 @@ A 组应优先依赖并落地以下表：
 
 ```json
 {
-  "permissionCode": "manage.review.view",
+  "permissionCode": "application.review",
   "scopeType": "ORG_SUBTREE",
   "orgUnitId": 2002,
   "priority": 100
@@ -767,7 +779,7 @@ A 组应优先依赖并落地以下表：
 
 ```json
 {
-  "permissionCode": "manage.review.view",
+  "permissionCode": "application.review",
   "scopeType": "CATEGORY",
   "categoryCode": "MORAL",
   "priority": 90
@@ -786,7 +798,7 @@ A 组应优先依赖并落地以下表：
   "data": {
     "scopeRuleId": 81004,
     "assignmentId": 70021,
-    "permissionCode": "manage.review.view",
+    "permissionCode": "application.review",
     "scopeType": "CATEGORY",
     "orgUnitId": null,
     "categoryCode": "MORAL",

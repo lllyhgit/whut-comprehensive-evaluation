@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Set;
 
 /**
  * 最小文件上传入口。
@@ -31,9 +32,14 @@ public class FileUploadController {
     private static final Logger log = LoggerFactory.getLogger(FileUploadController.class);
 
     private final FileUploadApplicationService fileUploadApplicationService;
+    private final long maxFileSize;
+    private final Set<String> allowedContentTypes;
 
-    public FileUploadController(FileUploadApplicationService fileUploadApplicationService) {
+    public FileUploadController(FileUploadApplicationService fileUploadApplicationService,
+                                FileUploadProperties fileUploadProperties) {
         this.fileUploadApplicationService = fileUploadApplicationService;
+        this.maxFileSize = fileUploadProperties.getMaxFileSizeBytes();
+        this.allowedContentTypes = fileUploadProperties.normalizedAllowedContentTypes();
     }
 
     /**
@@ -56,6 +62,28 @@ public class FileUploadController {
                     "contentType", file.getContentType(),
                     "size", file.getSize());
             throw new ValidationException("上传文件不能为空");
+        }
+
+        if (file.getSize() > maxFileSize) {
+            AppLog.warn(log, "file.upload.request.rejected",
+                    "reason", "file-too-large",
+                    "bizType", bizType,
+                    "originalFilename", file.getOriginalFilename(),
+                    "contentType", file.getContentType(),
+                    "size", file.getSize(),
+                    "maxFileSize", maxFileSize);
+            throw new ValidationException("上传文件大小超过限制: " + file.getSize());
+        }
+
+        String contentType = file.getContentType();
+        if (contentType == null || !allowedContentTypes.contains(contentType)) {
+            AppLog.warn(log, "file.upload.request.rejected",
+                    "reason", "content-type-not-allowed",
+                    "bizType", bizType,
+                    "originalFilename", file.getOriginalFilename(),
+                    "contentType", contentType,
+                    "size", file.getSize());
+            throw new ValidationException("不支持的文件类型: " + contentType);
         }
         try {
             StoredFileDescriptor descriptor = fileUploadApplicationService.upload(new UploadFileCommand(

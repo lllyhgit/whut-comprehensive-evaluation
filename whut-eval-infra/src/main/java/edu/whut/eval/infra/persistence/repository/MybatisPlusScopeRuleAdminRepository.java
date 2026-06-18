@@ -8,6 +8,7 @@ import edu.whut.eval.domain.iam.repository.ScopeRuleAdminRepository;
 import edu.whut.eval.infra.persistence.entity.IamScopeRuleDO;
 import edu.whut.eval.infra.persistence.mapper.IamScopeRuleMapper;
 import edu.whut.eval.infra.persistence.repository.row.IamScopeRuleAdminRow;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -21,6 +22,11 @@ public class MybatisPlusScopeRuleAdminRepository implements ScopeRuleAdminReposi
     private final IamScopeRuleMapper iamScopeRuleMapper;
     private final ObjectMapper objectMapper;
 
+    public MybatisPlusScopeRuleAdminRepository(IamScopeRuleMapper iamScopeRuleMapper) {
+        this(iamScopeRuleMapper, new ObjectMapper());
+    }
+
+    @Autowired
     public MybatisPlusScopeRuleAdminRepository(IamScopeRuleMapper iamScopeRuleMapper, ObjectMapper objectMapper) {
         this.iamScopeRuleMapper = iamScopeRuleMapper;
         this.objectMapper = objectMapper;
@@ -51,6 +57,11 @@ public class MybatisPlusScopeRuleAdminRepository implements ScopeRuleAdminReposi
         appendNullableEquals(wrapper, IamScopeRuleDO::getItemCode, itemCode);
         appendNullableEquals(wrapper, IamScopeRuleDO::getExpressionJson, serialize(expressionJson));
         return iamScopeRuleMapper.selectCount(wrapper) > 0;
+    }
+
+    @Override
+    public boolean assignmentRoleOwnsPermission(Long assignmentId, String permissionCode) {
+        return iamScopeRuleMapper.countAssignmentRolePermission(assignmentId, permissionCode) > 0;
     }
 
     @Override
