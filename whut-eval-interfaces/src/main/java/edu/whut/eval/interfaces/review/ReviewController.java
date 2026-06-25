@@ -23,11 +23,14 @@ import edu.whut.eval.interfaces.review.request.ReturnRequest;
 import edu.whut.eval.interfaces.review.response.BatchApproveResponse;
 import edu.whut.eval.interfaces.review.response.GradeMetaResponse;
 import edu.whut.eval.interfaces.review.response.ReviewActionResponse;
+import edu.whut.eval.interfaces.review.response.ReviewApplicationListResponse;
 import edu.whut.eval.interfaces.review.response.ReviewAttachmentResponse;
 import edu.whut.eval.interfaces.review.response.ReviewDetailResponse;
 import edu.whut.eval.interfaces.review.response.ReviewLogResponse;
 import edu.whut.eval.interfaces.review.response.ReviewWorkbenchResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -57,6 +60,7 @@ public class ReviewController {
      * C-1 审核工作台摘要。
      * 返回当前审核人待审数和今日各动作统计。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).REVIEW_TASK_VIEW)")
     @GetMapping("/tasks/summary")
     public ApiResponse<ReviewWorkbenchResponse> getWorkbenchSummary() {
         ReviewWorkbenchView view = reviewApplicationService.getWorkbenchSummary();
@@ -67,6 +71,7 @@ public class ReviewController {
      * C-2 获取可选年级/组织过滤条件。
      * 返回授权范围内的年级列表和组织单元列表。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).REVIEW_TASK_VIEW)")
     @GetMapping("/meta/grades")
     public ApiResponse<GradeMetaResponse> getGradeMeta() {
         GradeMetaView view = reviewApplicationService.getGradeMeta();
@@ -77,6 +82,7 @@ public class ReviewController {
      * C-10 批量审批通过。
      * 逐条处理，单条失败不中断整批。整批固定返回 200。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @PostMapping("/applications/batch-approve")
     public ApiResponse<BatchApproveResponse> batchApprove(@Valid @RequestBody BatchApproveRequest request) {
         BatchApproveResult result = reviewApplicationService.batchApprove(
@@ -88,6 +94,7 @@ public class ReviewController {
     /**
      * C-7 审批通过。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @PostMapping("/applications/{applicationId}/approve")
     public ApiResponse<ReviewActionResponse> approve(@PathVariable Long applicationId,
                                                       @Valid @RequestBody ApproveRequest request) {
@@ -100,6 +107,7 @@ public class ReviewController {
     /**
      * C-8 退回补充。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @PostMapping("/applications/{applicationId}/return")
     public ApiResponse<ReviewActionResponse> returnApplication(@PathVariable Long applicationId,
                                                                 @Valid @RequestBody ReturnRequest request) {
@@ -112,6 +120,7 @@ public class ReviewController {
     /**
      * C-9 审批拒绝。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @PostMapping("/applications/{applicationId}/reject")
     public ApiResponse<ReviewActionResponse> reject(@PathVariable Long applicationId,
                                                      @Valid @RequestBody RejectRequest request) {
@@ -124,6 +133,7 @@ public class ReviewController {
     /**
      * C-6 查询审核轨迹。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @GetMapping("/applications/{applicationId}/logs")
     public ApiResponse<List<ReviewLogResponse>> getReviewLogs(@PathVariable Long applicationId) {
         List<ReviewLogView> views = reviewApplicationService.getReviewLogs(applicationId);
@@ -137,6 +147,7 @@ public class ReviewController {
      * C-4 审核详情。
      * 返回申请主体、申请人信息、附件列表、审核轨迹和可执行动作。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @GetMapping("/applications/{applicationId}")
     public ApiResponse<ReviewDetailResponse> getDetail(@PathVariable Long applicationId) {
         ReviewDetailView view = reviewApplicationService.getReviewDetail(applicationId);
@@ -147,6 +158,7 @@ public class ReviewController {
      * C-5 附件查看。
      * 返回申请附件的元信息与访问 URL。附件列表从申请聚合获取，不信任前端传参。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @GetMapping("/applications/{applicationId}/attachments")
     public ApiResponse<List<ReviewAttachmentResponse>> getAttachments(@PathVariable Long applicationId) {
         List<ReviewAttachmentView> views = reviewApplicationService.getAttachments(applicationId);
@@ -160,10 +172,11 @@ public class ReviewController {
      * C-3 分页查询待审/已审申请。
      * 查询结果由 A 组范围管线自动过滤，审核人只能看到自己管辖范围内的申请。
      */
+    @PreAuthorize("hasAuthority(T(edu.whut.eval.application.auth.AuthorizationPermissionCodes).APPLICATION_REVIEW)")
     @GetMapping("/applications")
-    public ApiResponse<PageResult<ReviewApplicationListView>> getApplications(
-            @RequestParam(defaultValue = "1") long pageNo,
-            @RequestParam(defaultValue = "20") long pageSize,
+    public ApiResponse<PageResult<ReviewApplicationListResponse>> getApplications(
+            @RequestParam(defaultValue = "1") @Min(1) long pageNo,
+            @RequestParam(defaultValue = "20") @Min(1) long pageSize,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) String term,
@@ -174,7 +187,27 @@ public class ReviewController {
         ReviewApplicationPageQuery query = new ReviewApplicationPageQuery(
                 pageNo, pageSize, status, academicYear, term, categoryCode, itemCode, keyword, orgUnitId);
         PageResult<ReviewApplicationListView> result = reviewApplicationService.pageReviewApplications(query);
-        return ApiResponse.success(result);
+
+        List<ReviewApplicationListResponse> responseList = result.records().stream()
+                .map(this::toApplicationListResponse)
+                .toList();
+        return ApiResponse.success(new PageResult<>(result.total(), responseList));
+    }
+
+    private ReviewApplicationListResponse toApplicationListResponse(ReviewApplicationListView view) {
+        ReviewApplicationListResponse response = new ReviewApplicationListResponse();
+        response.setApplicationId(view.getApplicationId());
+        response.setApplicantUserId(view.getApplicantUserId());
+        response.setApplicantUserName(view.getApplicantUserName());
+        response.setApplicantUserNo(view.getApplicantUserNo());
+        response.setOrgUnitName(view.getOrgUnitName());
+        response.setCategoryCode(view.getCategoryCode());
+        response.setItemCode(view.getItemCode());
+        response.setTitle(view.getTitle());
+        response.setStatus(view.getStatus());
+        response.setSubmittedAt(view.getSubmittedAt());
+        response.setCurrentReviewNode(view.getCurrentReviewNode());
+        return response;
     }
 
     private ReviewAttachmentResponse toAttachmentResponse(ReviewAttachmentView view) {

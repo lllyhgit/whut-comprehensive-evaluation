@@ -62,6 +62,19 @@ public class MybatisPlusApplicationSubmissionRepository implements ApplicationSu
                 .orElseThrow(() -> new ConflictException("申请保存后读取失败"));
     }
 
+    @Override
+    @Transactional
+    public ApplicationSubmission saveStatusOnly(ApplicationSubmission applicationSubmission) {
+        ApplicationSubmissionDO applicationSubmissionDO = toDataObject(applicationSubmission);
+        long previousVersion = Math.max(0L, applicationSubmission.getVersion() - 1);
+        int updated = applicationSubmissionMapper.updateWithVersion(applicationSubmissionDO, previousVersion);
+        if (updated == 0) {
+            throw new ConflictException("申请版本已变更，请刷新后重试");
+        }
+        return findById(applicationSubmissionDO.getApplicationId())
+                .orElseThrow(() -> new ConflictException("申请保存后读取失败"));
+    }
+
     private void replaceAttachments(Long applicationId, List<AttachmentRef> attachments) {
         for (int i = 0; i < attachments.size(); i++) {
             AttachmentRef attachment = attachments.get(i);

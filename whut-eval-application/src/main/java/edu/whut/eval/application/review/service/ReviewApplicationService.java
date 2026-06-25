@@ -3,7 +3,7 @@ package edu.whut.eval.application.review.service;
 import edu.whut.eval.application.auth.AuthorizationPermissionCodes;
 import edu.whut.eval.application.auth.model.ApplicationResourceContext;
 import edu.whut.eval.application.auth.model.ScopeAccessDecision;
-import edu.whut.eval.application.auth.model.UserAuthorizationContext;
+import edu.whut.eval.domain.auth.model.UserAuthorizationContext;
 import edu.whut.eval.application.auth.service.ResourceScopeAccessEvaluator;
 import edu.whut.eval.application.auth.service.UserAuthorizationContextAssembler;
 import edu.whut.eval.application.review.command.ApproveApplicationCommand;
@@ -38,6 +38,7 @@ import edu.whut.eval.domain.org.repository.OrgUnitLookupRepository;
 import edu.whut.eval.domain.review.model.ReviewAction;
 import edu.whut.eval.domain.review.model.ReviewLog;
 import edu.whut.eval.domain.review.repository.ReviewLogRepository;
+import edu.whut.eval.common.log.AppLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -105,7 +106,7 @@ public class ReviewApplicationService {
         ensurePermissionGranted(auth, AuthorizationPermissionCodes.APPLICATION_REVIEW);
         ApplicationSubmission submission = loadAndCheckScope(command.getApplicationId(), auth);
         String reviewRole = resolveReviewRole(auth);
-        ApplicationSubmission approved = applicationSubmissionRepository.save(
+        ApplicationSubmission approved = applicationSubmissionRepository.saveStatusOnly(
                 submission.approve(requiredExpectedVersion(command.getExpectedVersion()))
         );
         ReviewLog log = reviewLogRepository.save(new ReviewLog(
@@ -117,8 +118,10 @@ public class ReviewApplicationService {
                 command.getComment(),
                 Instant.now()
         ));
-        logger.info("Application approved: applicationId={}, reviewerId={}, reviewRole={}",
-                approved.getApplicationId(), auth.getUserId(), reviewRole);
+        AppLog.info(logger, "review.application.approved",
+                "applicationId", approved.getApplicationId(),
+                "reviewerId", auth.getUserId(),
+                "reviewRole", reviewRole);
         applicationEventPublisher.publishEvent(new ApplicationApprovedEvent(
                 this,
                 approved.getApplicationId(),
@@ -140,6 +143,7 @@ public class ReviewApplicationService {
      * 请求级鉴权失败抛 {@link AccessDeniedAppException} → 403。
      * 单条失败以 {@code failedItems} 明细返回，不抛异常。</p>
      */
+    @Transactional
     public BatchApproveResult batchApprove(BatchApproveCommand command) {
         List<Long> applicationIds = command.getApplicationIds();
         if (applicationIds == null || applicationIds.isEmpty()) {
@@ -160,7 +164,7 @@ public class ReviewApplicationService {
         for (Long appId : applicationIds) {
             try {
                 ApplicationSubmission submission = loadAndCheckScope(appId, auth);
-                ApplicationSubmission approved = applicationSubmissionRepository.save(
+                ApplicationSubmission approved = applicationSubmissionRepository.saveStatusOnly(
                         submission.approve(submission.getVersion())
                 );
                 ReviewLog log = reviewLogRepository.save(new ReviewLog(
@@ -172,8 +176,10 @@ public class ReviewApplicationService {
                         command.getComment(),
                         Instant.now()
                 ));
-                logger.info("Batch approve: applicationId={}, reviewerId={}, reviewRole={}",
-                        approved.getApplicationId(), auth.getUserId(), reviewRole);
+                AppLog.info(logger, "review.batch-approve.item-succeeded",
+                        "applicationId", approved.getApplicationId(),
+                        "reviewerId", auth.getUserId(),
+                        "reviewRole", reviewRole);
                 applicationEventPublisher.publishEvent(new ApplicationApprovedEvent(
                         this,
                         approved.getApplicationId(),
@@ -188,16 +194,25 @@ public class ReviewApplicationService {
             } catch (ResourceNotFoundException e) {
                 failedItems.add(new BatchApproveResult.FailedItem(
                         appId, "RES-4040", "申请不存在"));
-                logger.warn("Batch approve failed: applicationId={}, code=RES-4040", appId);
+                AppLog.warn(logger, "review.batch-approve.item-failed",
+                        "applicationId", appId, "code", "RES-4040");
             } catch (AccessDeniedAppException e) {
                 failedItems.add(new BatchApproveResult.FailedItem(
                         appId, "AUTH-4030", "无权限审批该申请"));
-                logger.warn("Batch approve failed: applicationId={}, code=AUTH-4030", appId);
+                AppLog.warn(logger, "review.batch-approve.item-failed",
+                        "applicationId", appId, "code", "AUTH-4030");
             } catch (ConflictException e) {
                 failedItems.add(new BatchApproveResult.FailedItem(
                         appId, "BIZ-4090", e.getMessage()));
-                logger.warn("Batch approve failed: applicationId={}, code=BIZ-4090, reason={}",
-                        appId, e.getMessage());
+                AppLog.warn(logger, "review.batch-approve.item-failed",
+                        "applicationId", appId, "code", "BIZ-4090",
+                        "reason", e.getMessage());
+            } catch (Exception e) {
+                failedItems.add(new BatchApproveResult.FailedItem(
+                        appId, "SYS-5000", "系统处理异常"));
+                AppLog.error(logger, e, "review.batch-approve.item-failed",
+                        "applicationId", appId, "code", "SYS-5000",
+                        "error", e.getMessage());
             }
         }
 
@@ -273,7 +288,7 @@ public class ReviewApplicationService {
         }
         ApplicationSubmission submission = loadAndCheckScope(command.getApplicationId(), auth);
         String reviewRole = resolveReviewRole(auth);
-        ApplicationSubmission returned = applicationSubmissionRepository.save(
+        ApplicationSubmission returned = applicationSubmissionRepository.saveStatusOnly(
                 submission.returnForRevision(requiredExpectedVersion(command.getExpectedVersion()))
         );
         ReviewLog log = reviewLogRepository.save(new ReviewLog(
@@ -285,8 +300,10 @@ public class ReviewApplicationService {
                 command.getReason(),
                 Instant.now()
         ));
-        logger.info("Application returned: applicationId={}, reviewerId={}, reviewRole={}",
-                returned.getApplicationId(), auth.getUserId(), reviewRole);
+        AppLog.info(logger, "review.application.returned",
+                "applicationId", returned.getApplicationId(),
+                "reviewerId", auth.getUserId(),
+                "reviewRole", reviewRole);
         return toActionResult(returned, log);
     }
 
@@ -302,7 +319,7 @@ public class ReviewApplicationService {
         }
         ApplicationSubmission submission = loadAndCheckScope(command.getApplicationId(), auth);
         String reviewRole = resolveReviewRole(auth);
-        ApplicationSubmission rejected = applicationSubmissionRepository.save(
+        ApplicationSubmission rejected = applicationSubmissionRepository.saveStatusOnly(
                 submission.reject(requiredExpectedVersion(command.getExpectedVersion()))
         );
         ReviewLog log = reviewLogRepository.save(new ReviewLog(
@@ -314,8 +331,10 @@ public class ReviewApplicationService {
                 command.getReason(),
                 Instant.now()
         ));
-        logger.info("Application rejected: applicationId={}, reviewerId={}, reviewRole={}",
-                rejected.getApplicationId(), auth.getUserId(), reviewRole);
+        AppLog.info(logger, "review.application.rejected",
+                "applicationId", rejected.getApplicationId(),
+                "reviewerId", auth.getUserId(),
+                "reviewRole", reviewRole);
         return toActionResult(rejected, log);
     }
 
@@ -338,7 +357,7 @@ public class ReviewApplicationService {
         return logs.stream()
                 .map(log -> new ReviewLogView(
                         log.getReviewLogId(),
-                        log.getAction().name(),
+                        log.getAction().getDisplayName(),
                         log.getReviewerId(),
                         nameMap.getOrDefault(log.getReviewerId(), "未知"),
                         log.getReviewRole(),
@@ -379,11 +398,15 @@ public class ReviewApplicationService {
                 Set.of(submission.getApplicantUserId()));
         String applicantUserName = applicantNameMap.getOrDefault(
                 submission.getApplicantUserId(), "未知");
+        Map<Long, String> applicantNoMap = userLookupRepository.findUserNos(
+                Set.of(submission.getApplicantUserId()));
+        String applicantUserNo = applicantNoMap.getOrDefault(
+                submission.getApplicantUserId(), null);
 
         ReviewDetailView.ApplicantInfo applicantInfo = new ReviewDetailView.ApplicantInfo(
                 submission.getApplicantUserId(),
                 applicantUserName,
-                null,
+                applicantUserNo,
                 submission.getOrgUnitId(),
                 orgUnitName
         );
@@ -407,7 +430,7 @@ public class ReviewApplicationService {
         List<ReviewLogView> reviewLogViews = logs.stream()
                 .map(log -> new ReviewLogView(
                         log.getReviewLogId(),
-                        log.getAction().name(),
+                        log.getAction().getDisplayName(),
                         log.getReviewerId(),
                         nameMap.getOrDefault(log.getReviewerId(), "未知"),
                         log.getReviewRole(),

@@ -13,4 +13,9 @@ public interface UserLookupRepository {
      * 批量查询用户名，返回 userId → userName 映射。
      */
     Map<Long, String> findUserNames(Set<Long> userIds);
+
+    /**
+     * 批量查询用户编号，返回 userId → userNo 映射。
+     */
+    Map<Long, String> findUserNos(Set<Long> userIds);
 }

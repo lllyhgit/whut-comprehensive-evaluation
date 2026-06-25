@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 DROP TABLE IF EXISTS `application_review_log`;
 
 CREATE TABLE `application_review_log` (
-  `id` BIGINT NOT NULL,
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
   `application_id` BIGINT NOT NULL,
   `action` VARCHAR(32) NOT NULL,
   `reviewer_id` BIGINT NOT NULL,

@@ -1,8 +1,8 @@
 package edu.whut.eval.infra.persistence.repository;
 
-import edu.whut.eval.application.auth.model.ApplicationScopePredicate;
-import edu.whut.eval.application.auth.model.AuthorizationScopeSet;
-import edu.whut.eval.application.auth.model.UserAuthorizationContext;
+import edu.whut.eval.domain.auth.model.ApplicationScopePredicate;
+import edu.whut.eval.domain.auth.model.AuthorizationScopeSet;
+import edu.whut.eval.domain.auth.model.UserAuthorizationContext;
 import edu.whut.eval.application.auth.service.AuthorizationScopeEvaluator;
 import edu.whut.eval.application.auth.service.ScopePredicateBuilder;
 import edu.whut.eval.domain.application.query.ApplicationAccessContext;
@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /**
@@ -135,6 +135,6 @@ public class MybatisReviewQueryRepository implements ReviewQueryRepository {
         if (dateTime == null) {
             return null;
         }
-        return dateTime.atZone(ZoneId.systemDefault()).toInstant();
+        return dateTime.atZone(ZoneOffset.UTC).toInstant();
     }
 }

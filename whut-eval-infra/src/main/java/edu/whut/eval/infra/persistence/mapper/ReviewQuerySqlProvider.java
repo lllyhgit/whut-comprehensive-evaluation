@@ -36,7 +36,7 @@ public class ReviewQuerySqlProvider {
             "LEFT JOIN org_unit o5 ON o4.parent_id = o5.id) t";
 
     private static final String SELECT_COLUMNS =
-            "t.id AS applicationId, " +
+            "t.application_id AS applicationId, " +
             "t.applicant_user_id AS applicantUserId, " +
             "t.user_name AS applicantUserName, " +
             "t.user_no AS applicantUserNo, " +
@@ -49,7 +49,7 @@ public class ReviewQuerySqlProvider {
             "t.submitted_at AS submittedAt, " +
             "COALESCE(" +
             "  (SELECT rl.review_role FROM application_review_log rl " +
-            "   WHERE rl.application_id = t.id " +
+            "   WHERE rl.application_id = t.application_id " +
             "   ORDER BY rl.reviewed_at DESC LIMIT 1), " +
             "  CASE t.status " +
             "    WHEN 'SUBMITTED' THEN '待审核' " +
@@ -140,7 +140,7 @@ public class ReviewQuerySqlProvider {
             sql.append(" WHERE ").append(String.join(" AND ", conditions));
         }
         if (paged) {
-            sql.append(" ORDER BY t.submitted_at DESC, t.id DESC");
+            sql.append(" ORDER BY t.submitted_at DESC, t.application_id DESC");
             sql.append(" LIMIT #{limit} OFFSET #{offset}");
         }
         return sql.toString();

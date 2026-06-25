@@ -18,4 +18,10 @@ public interface ApplicationSubmissionRepository {
      * 保存申请聚合及其附件。
      */
     ApplicationSubmission save(ApplicationSubmission applicationSubmission);
+
+    /**
+     * 仅更新申请状态和版本（审核动作），不触碰附件绑定。
+     * C 组专用：符合 application_submission 的 RW 权限边界。
+     */
+    ApplicationSubmission saveStatusOnly(ApplicationSubmission applicationSubmission);
 }

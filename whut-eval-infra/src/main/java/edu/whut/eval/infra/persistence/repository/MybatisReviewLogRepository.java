@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +34,7 @@ public class MybatisReviewLogRepository implements ReviewLogRepository {
 
     @Override
     public Map<String, Integer> countTodayActions(Long reviewerId) {
-        LocalDateTime todayStart = LocalDateTime.of(LocalDate.now(), LocalTime.MIN);
+        LocalDateTime todayStart = LocalDateTime.of(LocalDate.now(ZoneOffset.UTC), LocalTime.MIN);
         List<Map<String, Object>> rows = reviewLogMapper.countTodayByAction(reviewerId, todayStart);
         Map<String, Integer> result = new HashMap<>();
         for (Map<String, Object> row : rows) {
@@ -81,13 +81,13 @@ public class MybatisReviewLogRepository implements ReviewLogRepository {
         if (dateTime == null) {
             return null;
         }
-        return dateTime.atZone(ZoneId.systemDefault()).toInstant();
+        return dateTime.toInstant(ZoneOffset.UTC);
     }
 
     private LocalDateTime toLocalDateTime(Instant instant) {
         if (instant == null) {
             return null;
         }
-        return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
+        return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 }

@@ -30,4 +30,13 @@ public class MybatisPlusUserLookupRepository implements UserLookupRepository {
         return iamUserMapper.selectBatchIds(userIds).stream()
                 .collect(Collectors.toMap(IamUserDO::getId, IamUserDO::getUserName));
     }
+
+    @Override
+    public Map<Long, String> findUserNos(Set<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return iamUserMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(IamUserDO::getId, IamUserDO::getUserNo));
+    }
 }
